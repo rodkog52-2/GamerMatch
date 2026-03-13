@@ -1,0 +1,40 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Users collection
+    match /users/{userId} {
+      // Anyone signed in can read user profiles (needed for search)
+      allow read: if request.auth != null;
+
+      // Only the user themselves can create/update their own document
+      allow create: if request.auth != null && request.auth.uid == userId;
+      allow update: if request.auth != null && request.auth.uid == userId;
+
+      // No deletes
+      allow delete: if false;
+    }
+
+    // Matches collection
+    match /matches/{matchId} {
+      // Participants can read their own matches
+      allow read: if request.auth != null
+        && (resource.data.challengerId == request.auth.uid
+            || resource.data.opponentId == request.auth.uid);
+
+      // Any signed-in user can create a match (they must be the challenger)
+      allow create: if request.auth != null
+        && request.resource.data.challengerId == request.auth.uid
+        && request.resource.data.status == 'pending';
+
+      // Only participants can update a match
+      allow update: if request.auth != null
+        && (resource.data.challengerId == request.auth.uid
+            || resource.data.opponentId == request.auth.uid);
+
+      // No deletes
+      allow delete: if false;
+    }
+  }
+}
